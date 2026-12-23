@@ -188,11 +188,17 @@ jobs:
 
   ios:
     needs: meta
-    # iOS 26 Liquid Glass (glassEffect) needs the iOS 26 SDK → Xcode 26 → macos-26.
-    runs-on: macos-26
+    # iPhone Duo full-edge layout needs the iOS 27.1 SDK → Xcode 27.1, which
+    # GitHub ships only on the xcode-27 image (no macos-27 label exists).
+    runs-on: xcode-27
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
+      - name: Select Xcode 27.1
+        run: |
+          sudo xcode-select -s /Applications/Xcode_27.1.app
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Generate Xcode project

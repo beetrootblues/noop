@@ -262,8 +262,9 @@ jobs:
 
   ios:
     needs: bump
-    # iOS 26 Liquid Glass (glassEffect) needs the iOS 26 SDK → Xcode 26 → macos-26.
-    runs-on: macos-26
+    # iPhone Duo full-edge layout needs the iOS 27.1 SDK → Xcode 27.1, which
+    # GitHub ships only on the xcode-27 image (no macos-27 label exists).
+    runs-on: xcode-27
     timeout-minutes: 40
     # Uploads the built .ipa to the release created by the `bump` job.
     permissions:
@@ -272,6 +273,11 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           ref: ${{ needs.bump.outputs.sha }}
+      - name: Select Xcode 27.1
+        run: |
+          sudo xcode-select -s /Applications/Xcode_27.1.app
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
       - name: Install XcodeGen
         # Known unpinned-tooling gap (issue #657): Homebrew core doesn't keep old formula versions
         # around, so `brew install xcodegen@<version>` / a version-pin syntax isn't available here —
