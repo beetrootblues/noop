@@ -15,6 +15,8 @@ public final class NoopToolDispatcher {
         "data_freshness",
         "sleep_summary",
         "workout_summary",
+        "sleep_debt",
+        "data_gaps",
     ]
 
     public func dispatch(name: String, arguments: [String: JSONValue] = [:]) throws -> JSONValue {
@@ -39,6 +41,10 @@ public final class NoopToolDispatcher {
             return try data().sleepSummary(days: boundedDays(arguments["days"], default: 30, max: 4000))
         case "workout_summary":
             return try data().workoutSummary(days: boundedDays(arguments["days"], default: 90, max: 4000))
+        case "sleep_debt":
+            return try data().sleepDebt(days: boundedDays(arguments["days"], default: 14, max: 4000))
+        case "data_gaps":
+            return try data().dataGaps(days: boundedDays(arguments["days"], default: 90, max: 4000))
         default:
             throw LocalAccessError.toolNotFound(name)
         }
@@ -54,6 +60,8 @@ public final class NoopToolDispatcher {
             return NoopDataAccess.metricCatalog()
         case "noop://sources":
             return NoopDataAccess.sources()
+        case "noop://limitations":
+            return NoopDataAccess.limitations()
         default:
             throw LocalAccessError.resourceNotFound(uri)
         }

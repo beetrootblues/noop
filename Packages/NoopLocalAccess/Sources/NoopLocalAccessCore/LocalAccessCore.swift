@@ -534,6 +534,73 @@ public final class NoopDataAccess {
         ])
     }
 
+    /// Sleep debt against an 8-hour reference over the window, with the
+    /// nights that drive it. Reference is stated in the payload; this is
+    /// arithmetic on recorded sleep, not a medical assessment.
+    public func sleepDebt(days: Int) throws -> JSONValue {
+        let (fromDay, toDay) = dayRange(days: days)
+        let daily = try mergedDaily(from: fromDay, to: toDay)
+        let referenceMin = 480.0
+        let nights = daily.compactMap { entry -> (day: String, minutes: Double)? in
+            guard let minutes = entry.row.totalSleepMin else { return nil }
+            return (entry.row.day, minutes)
+        }
+        let debt = nights.reduce(0.0) { $0 + max(0, referenceMin - $1.minutes) }
+        let surplus = nights.reduce(0.0) { $0 + max(0, $1.minutes - referenceMin) }
+        return .object([
+            "generatedAt": .string(iso(Date())),
+            "referenceMinPerNight": .double(referenceMin),
+            "nightsCounted": .int(nights.count),
+            "debtMin": .double(debt),
+            "surplusMin": .double(surplus),
+            "netMin": .double(surplus - debt),
+            "averageSleepMin": optionalDouble(mean(nights.map(\.minutes))),
+            "shortestNights": .array(nights.sorted { $0.minutes < $1.minutes }.prefix(5).map {
+                .object(["day": .string($0.day), "sleepMin": .double($0.minutes)])
+            }),
+        ])
+    }
+
+    /// Missing days in the daily record over the window, so an agent can
+    /// state coverage instead of silently averaging over gaps.
+    public func dataGaps(days: Int) throws -> JSONValue {
+        let (fromDay, toDay) = dayRange(days: days)
+        let daily = try mergedDaily(from: fromDay, to: toDay)
+        let present = Set(daily.map { $0.row.day })
+        var missing: [String] = []
+        var cursor = fromDay
+        var guardCount = 0
+        while cursor < toDay, guardCount <= days + 1 {
+            if !present.contains(cursor) { missing.append(cursor) }
+            guard let next = nextDayKey(cursor) else { break }
+            cursor = next
+            guardCount += 1
+        }
+        return .object([
+            "generatedAt": .string(iso(Date())),
+            "range": .object(["from": .string(fromDay), "to": .string(toDay)]),
+            "daysPresent": .int(present.count),
+            "daysMissing": .int(missing.count),
+            "missingDays": .array(missing.prefix(366).map { .string($0) }),
+            "limitations": Self.limitations(),
+        ])
+    }
+
+    /// Decode limitations an agent must respect when answering. Static,
+    /// versioned with the server so answers can cite it.
+    public static func limitations() -> JSONValue {
+        .object([
+            "version": .string("limitations-1"),
+            "items": .array([
+                .string("WHOOP 5.0: blood oxygen is not yet decoded offline"),
+                .string("WHOOP 5.0: overnight HRV and respiratory rate may be incomplete"),
+                .string("WHOOP 5.0: skin temperature decoding is firmware-dependent"),
+                .string("Screening and measurement only; not medical diagnosis"),
+                .string("State data-as-of time and signal quality before concluding"),
+            ]),
+        ])
+    }
+
     public static func metricCatalog() -> JSONValue {
         .object([
             "sources": sources(),
@@ -762,6 +829,14 @@ private func dayString(_ date: Date) -> String {
     formatter.locale = Locale(identifier: "en_US_POSIX")
     formatter.dateFormat = "yyyy-MM-dd"
     return formatter.string(from: date)
+}
+
+private func nextDayKey(_ day: String) -> String? {
+    let formatter = DateFormatter()
+    formatter.locale = Locale(identifier: "en_US_POSIX")
+    formatter.dateFormat = "yyyy-MM-dd"
+    guard let date = formatter.date(from: day) else { return nil }
+    return dayString(date.addingTimeInterval(86_400))
 }
 
 private func logicalDayKey(_ now: Date) -> String {

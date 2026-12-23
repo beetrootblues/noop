@@ -161,6 +161,11 @@ public final class NoopMCPServer {
             text = """
             Use health_snapshot and metric_series for recovery, hrv, rhr, resp_rate, strain, and sleep_total_min. Explain what changed against recent baseline, what is only correlation, and what action is low-risk today.
             """
+        case "fit_to_fly_brief":
+            description = "Pre-flight fatigue brief from local NOOP data"
+            text = """
+            Use sleep_debt, data_freshness and data_gaps, then health_snapshot. State the data-as-of time, sleep debt against the stated reference, missing nights, and decode limitations before any conclusion. This supports the pilot's own IMSAFE check; it is not a medical clearance and must not be presented as one.
+            """
         default:
             throw LocalAccessError.promptNotFound(name)
         }
@@ -220,6 +225,22 @@ public func toolsList() -> JSONValue {
                 ]
             ),
             tool(
+                name: "sleep_debt",
+                title: "Sleep Debt",
+                description: "Sleep debt and surplus against a stated 8-hour reference, with the shortest nights. Arithmetic on recorded sleep, not a medical assessment.",
+                properties: [
+                    "days": integerProperty("Trailing days to include, default 14, max 4000."),
+                ]
+            ),
+            tool(
+                name: "data_gaps",
+                title: "Data Gaps",
+                description: "Missing days in the daily record plus decode limitations, so coverage can be stated instead of silently averaging over gaps.",
+                properties: [
+                    "days": integerProperty("Trailing days to include, default 90, max 4000."),
+                ]
+            ),
+            tool(
                 name: "workout_summary",
                 title: "Workout Summary",
                 description: "Return bounded workout rows and aggregate effort/calorie/duration summaries from local NOOP data.",
@@ -238,6 +259,7 @@ public func resourcesList() -> JSONValue {
             resource("noop://data/freshness", name: "data_freshness", title: "NOOP Data Freshness", description: "Source coverage and latest sample timestamps", mimeType: "application/json"),
             resource("noop://metrics/catalog", name: "metrics_catalog", title: "NOOP Metrics Catalog", description: "Supported metric keys and source ids", mimeType: "application/json"),
             resource("noop://sources", name: "sources", title: "NOOP Sources", description: "Canonical local source identifiers", mimeType: "application/json"),
+            resource("noop://limitations", name: "limitations", title: "NOOP Limitations", description: "Decode limitations an agent must respect when answering", mimeType: "application/json"),
         ]),
     ])
 }
@@ -248,6 +270,7 @@ public func promptsList() -> JSONValue {
             prompt("weekly_health_review", title: "Weekly Health Review", description: "Review the last week of NOOP data with uncertainty separated from facts."),
             prompt("debug_data_freshness", title: "Debug Data Freshness", description: "Diagnose why a NOOP screen or metric is stale."),
             prompt("explain_recovery", title: "Explain Recovery", description: "Explain recovery drivers using local metrics and recent baselines."),
+            prompt("fit_to_fly_brief", title: "Fit to Fly Brief", description: "Pre-flight fatigue brief from sleep debt, freshness, gaps and limitations. State data-as-of time; not a medical clearance."),
         ]),
     ])
 }
