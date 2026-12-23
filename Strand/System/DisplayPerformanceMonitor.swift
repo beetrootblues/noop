@@ -251,8 +251,14 @@ final class DisplayPerformanceMonitor {
         let traits = window?.traitCollection ?? UITraitCollection.current
         let insets = window?.safeAreaInsets ?? .zero
         let bounds = window?.bounds.size ?? scene?.screen.bounds.size ?? .zero
-        let scale = scene?.screen.scale ?? UIScreen.main.scale
-        let portrait = (scene?.interfaceOrientation.isPortrait) ?? (bounds.height >= bounds.width)
+        // No UIScreen.main fallback: on a two-display device there is no single
+        // main screen. The scene's screen is authoritative when present; the
+        // window trait collection carries the same display scale otherwise.
+        let scale = scene?.screen.scale ?? traits.displayScale
+        // Diagnostic label only — layout never branches on this. Derive it from
+        // the scene's actual bounds, not interface orientation, which the Duo
+        // inner display does not honour.
+        let portrait = bounds.height >= bounds.width
         return DisplayMetrics(
             horizontalSizeClass: sizeClassName(traits.horizontalSizeClass),
             verticalSizeClass: sizeClassName(traits.verticalSizeClass),

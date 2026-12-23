@@ -117,6 +117,19 @@ HRV, sleep) is the **same code** and produces the same results. iOS is newer and
 than macOS/Android — live BLE on a real iPhone is still being validated by the community, so reports
 are very welcome.
 
+## iPhone Duo and iOS 27
+
+NOOP builds against the **iOS 27.1 SDK** (Xcode 27.1, the `xcode-27` GitHub
+Actions image) while keeping an **iOS 17.0 deployment target**, so the same
+binary runs on older iPhones and gets Duo's full-edge layout with vertical
+system bars. Layout decisions come from size class, container geometry and —
+on iOS 27.1 — reserved regions for the hinge and vertical bar cluster
+(`DuoAdaptiveLayout` in StrandDesign), never from device model, interface
+idiom or orientation. The app declares all interface orientations so outer
+landscape, inner landscape, tabletop and Split View can resize it. The
+readable content column caps at 700 pt in regular width and stays on one side
+of the fold in book pose.
+
 ## Build from source
 
 Prefer to build it yourself (which also grants HealthKit/widgets under your own Apple ID)? Run

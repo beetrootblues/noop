@@ -325,9 +325,26 @@ struct LiquidTodayView: View {
 
     /// Scroll-to-top on an at-root Today re-tap (#198 follow-up); default 0 so macOS/other contexts stay inert.
     @Environment(\.scrollToTopSignal) private var scrollToTopSignal
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var hSizeClass
+    #endif
     private static let topAnchorID = "liquidToday.top"
 
     var body: some View {
+        #if os(iOS)
+        // Liquid Today runs its own ScrollView rather than ScreenScaffold, so it
+        // needs the same Duo geometry: cap the column on the regular-width inner
+        // display, keep it off the hinge in book pose, and drop the bottom tab
+        // clearance when the system bars move to a vertical edge.
+        GeometryReader { geometry in
+            scrollBody(layout: geometry.duoColumnLayout(isRegularWidth: hSizeClass == .regular))
+        }
+        #else
+        scrollBody(layout: nil)
+        #endif
+    }
+
+    private func scrollBody(layout: DuoColumnLayout?) -> some View {
         ScrollViewReader { proxy in
         ScrollView {
             VStack(spacing: 0) {
@@ -398,11 +415,18 @@ struct LiquidTodayView: View {
                     // so it renders nothing by default.
                     AutoWorkoutCard()
                     dataSourcesSection
-                    Color.clear.frame(height: 90) // floating tab-bar clearance
+                    // Floating tab-bar clearance; smaller when Duo puts the bars on a side edge.
+                    Color.clear.frame(height: layout.map { $0.bottomClearance + 14 } ?? 90)
                 }
                 .padding(.horizontal, NoopMetrics.screenHPadding)
                 .padding(.top, 30) // sit the title lower into the sky, not jammed under the status bar
             }
+            #if os(iOS)
+            .frame(maxWidth: layout?.maxWidth ?? .infinity,
+                   alignment: layout?.alignment.swiftUIAlignment ?? .leading)
+            .frame(maxWidth: .infinity,
+                   alignment: layout?.alignment.swiftUIAlignment ?? .leading)
+            #endif
             #if os(macOS)
             // Keep the phone-shaped column readable + centred on the wide mac detail pane. The sky is a
             // ScrollView background (full-bleed), so constraining the content column here doesn't touch it.

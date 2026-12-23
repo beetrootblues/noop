@@ -39,6 +39,20 @@ struct ScreenScaffold<Content: View, Trailing: View>: View {
     @Environment(\.scrollToTopSignal) private var scrollToTopSignal
 
     var body: some View {
+        #if os(iOS)
+        // GeometryReader is the one place that can read the container size and,
+        // on iOS 27.1, the hinge/vertical-bar reserved regions together. The
+        // resolved layout only changes widths, alignment and bottom clearance;
+        // it never swaps the scroll view's identity as the device folds.
+        GeometryReader { geometry in
+            scrollBody(layout: geometry.duoColumnLayout(isRegularWidth: hSizeClass == .regular))
+        }
+        #else
+        scrollBody(layout: nil)
+        #endif
+    }
+
+    private func scrollBody(layout: DuoColumnLayout?) -> some View {
         ScrollViewReader { proxy in
         ScrollView {
             // Scroll-to-top anchor (#198 follow-up): a zero-height marker pinned above the content so an
@@ -52,12 +66,17 @@ struct ScreenScaffold<Content: View, Trailing: View>: View {
             .padding(.top, 24)
             // The tab bar floats over the scroll content, so the last card sat hidden behind it.
             // Reserve extra bottom scroll room so every screen's final card clears the floating bar.
-            .padding(.bottom, NoopMetrics.tabBarClearance)
-            // iPad: cap the readable column, then centre it in the full-width scroll viewport.
-            // iPhone (.compact): the inner frame is .infinity/.leading, identical to before.
-            .frame(maxWidth: hSizeClass == .regular ? 700 : .infinity,
-                   alignment: hSizeClass == .regular ? .center : .leading)
-            .frame(maxWidth: .infinity, alignment: .center)
+            // On iPhone Duo the system bar can sit on a vertical edge instead; the layout
+            // resolver drops this clearance only when a side bar is actually present.
+            .padding(.bottom, layout?.bottomClearance ?? NoopMetrics.tabBarClearance)
+            // Regular width (iPad, Duo inner display): cap the readable column and centre it.
+            // Compact width: full-width leading column, as before. A partially folded Duo
+            // overrides both so the column stays on one side of the hinge.
+            .frame(maxWidth: layout?.maxWidth ?? (hSizeClass == .regular ? 700 : .infinity),
+                   alignment: layout?.alignment.swiftUIAlignment
+                       ?? (hSizeClass == .regular ? .center : .leading))
+            .frame(maxWidth: .infinity,
+                   alignment: layout?.alignment.swiftUIAlignment ?? .center)
             #else
             .padding(28)
             .frame(maxWidth: .infinity, alignment: .leading)
